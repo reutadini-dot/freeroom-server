@@ -175,7 +175,7 @@ async function tickClinic(db, clinicId){
   // 3. match
   for(const rel of releases){
     const excluded = rel.excludedStaffIds||[];
-    const candidates = requests.filter(r=> r.status==='WAITING' && r.staffId!==rel.releasedBy && !excluded.includes(r.staffId) &&
+    const candidates = requests.filter(r=> r.status==='WAITING' && r.staffId!==rel.releasedBy && !excluded.includes(r.staffId) && !offers.some(o=>o.staffId===r.staffId && new Date(o.expiresAt).getTime()>now) && (!r.roomId || r.roomId===rel.roomId) &&
       r.dateFrom===rel.date && r.dateTo===rel.date && Math.min(timeToMin(r.end),timeToMin(rel.end))-Math.max(timeToMin(r.start),timeToMin(rel.start))>=30);
     if(!candidates.length) continue;
     const active = await col('offers').where('releaseId','==',rel.id).where('status','==','OFFERED').get();
@@ -191,7 +191,7 @@ async function tickClinic(db, clinicId){
         status:'OFFERED', expiresAt:new Date(expMs).toISOString(), createdAt:new Date().toISOString(), reminderSent:(expMs-Date.now())<=3*3600000 });
       await rel.ref.update({status:'OFFERED'}); await top.ref.update({status:'OFFERED'});
     }
-    top.status = 'OFFERED';
+    top.status = 'OFFERED'; offers.push({staffId:top.staffId, expiresAt:new Date(expMs).toISOString()});
     await notify(top.staffId, 'נמצא עבורך חדר '+rel.roomName+' בתאריך '+fmtDateShort(rel.date)+' בין '+oStart+'–'+oEnd+(partial? ' (חלק מהשעות שביקשת, '+top.start+'–'+top.end+'; שאר השעות ממשיכות להמתין)' : '')+'. יש לך עד '+expDay+' ב-'+ilTime(expMs)+' לאשר.', 'offer');
     await log('offer_created', {roomName:rel.roomName, date:rel.date, staffName:top.staffName});
   }
